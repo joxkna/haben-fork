@@ -320,6 +320,29 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
       expect((await call(t, "PATCH", "/kontakte/00000000-0000-4000-8000-000000000000", { ort: "x" })).status).toBe(404);
       expect((await call(t, "PATCH", `/kontakte/${contact.id}`, { ustId: "123" })).status).toBe(400);
     });
+
+    it("prüft eigenes Skonto am Zahlungsziel des Kontakts und lässt das Ziel bei einem PATCH stehen", async () => {
+      const t = await token(["kontakte:schreiben"]);
+      const created = await call(t, "POST", "/kontakte", kunde);
+      expect(created.status).toBe(201);
+      const id = String(created.json!.id);
+      await sql`update contacts set payment_term_days = 7 where id = ${id}`;
+      const bleibt = await call(t, "PATCH", `/kontakte/${id}`, { email: "buchhaltung@example.com" });
+      expect(bleibt.status).toBe(200);
+      expect(await sql`select payment_term_days from contacts where id = ${id}`).toEqual([{ payment_term_days: 7 }]);
+      const passend = await call(t, "PATCH", `/kontakte/${id}`, { skonto: [{ days: 5, percent: 200 }] });
+      expect(passend.status).toBe(200);
+      expect(await sql`select skonto, payment_term_days from contacts where id = ${id}`).toEqual([
+        { skonto: [{ days: 5, percent: 200 }], payment_term_days: 7 },
+      ]);
+      // 30 Tage Skonto bei 7 Tagen Ziel: dieselbe Ablehnung wie im Formular, das Ziel bleibt
+      const zuLang = await call(t, "PATCH", `/kontakte/${id}`, { skonto: [{ days: 30, percent: 200 }] });
+      expect(zuLang.status).toBe(400);
+      expect(zuLang.json!.error!.message).toMatch(/30 Tagen ist länger als das Zahlungsziel von 7 Tagen/);
+      expect(await sql`select skonto, payment_term_days from contacts where id = ${id}`).toEqual([
+        { skonto: [{ days: 5, percent: 200 }], payment_term_days: 7 },
+      ]);
+    });
   });
 
   describe("Rechnungsentwürfe", () => {
