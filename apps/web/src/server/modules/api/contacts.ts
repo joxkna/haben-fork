@@ -60,6 +60,8 @@ function inputOf(contact: Contact) {
     isSupplier,
     lieferantennummer: contact.lieferantennummer ?? "",
     unsereLieferantennummer: contact.unsereLieferantennummer,
+    // Sonst prüft contactSchema das Skonto nur an 120 Tagen, nicht am gespeicherten Ziel (fehlt = unverändert, die API setzt es nicht)
+    paymentTermDays: contact.paymentTermDays,
   };
 }
 
