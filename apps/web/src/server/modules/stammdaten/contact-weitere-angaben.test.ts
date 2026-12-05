@@ -87,6 +87,13 @@ describe.skipIf(!testDatabaseUrl)("Weitere Angaben am Kontakt: Fehler des Server
     await contacts.updateContact("test-user", bleibt.id, ohneZiel);
     expect(await sql`select payment_term_days from contacts where id = ${bleibt.id}`).toEqual([{ payment_term_days: 30 }]);
     // Geerbtes Skonto der Firma ist länger als das eigene Ziel: kein Speicherfehler, die Rechnung filtert
+    const nurSkonto = await contacts.createContact("test-user", {
+      ...gueltig,
+      name: "Nur Skonto",
+      paymentTermDays: null,
+      skonto: [{ days: 20, percent: 200 }],
+    });
+    expect(nurSkonto).toMatchObject({ paymentTermDays: null, skonto: [{ days: 20, percent: 200 }] });
     const geerbt = await contacts.createContact("test-user", { ...gueltig, name: "Geerbt", paymentTermDays: 7, skonto: null });
     expect(geerbt).toMatchObject({ paymentTermDays: 7, skonto: null });
   });

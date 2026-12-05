@@ -15,6 +15,11 @@ describe("vorgabeBeimKunden", () => {
       paymentTermDays: 30,
       skonto: [{ days: 10, percent: 200 }],
     });
+    // Firmenziel 14 ist keine Obergrenze: die Stufe 20 Tage bleibt am Kundenziel 30
+    expect(vorgabeBeimKunden("rechnung", firma, { paymentTermDays: 30, skonto: [{ days: 20, percent: 200 }] })).toEqual({
+      paymentTermDays: 30,
+      skonto: [{ days: 20, percent: 200 }],
+    });
     // Wechsel auf einen Kunden ohne eigenes Ziel: zurück auf die Firma, Skonto daran
     expect(vorgabeBeimKunden("rechnung", firma, { paymentTermDays: null, skonto: null })).toEqual({
       paymentTermDays: 14,

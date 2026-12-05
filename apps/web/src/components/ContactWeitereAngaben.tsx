@@ -1,4 +1,4 @@
-import { formatDecimal, formatHundredths, type SkontoStufe } from "@haben/core";
+import { formatDecimal, formatHundredths, skontoHinweisOhneZiel, type SkontoStufe } from "@haben/core";
 import { useState } from "react";
 import { fehlerFelder } from "../lib/format.ts";
 import { FORMAT_LABEL, FORMATS, type InvoiceFormat } from "../lib/invoice.ts";
@@ -117,35 +117,7 @@ export function ContactWeitereAngaben({
   return (
     <div className="form-section">
       <WeitereAngaben kurz={kurz} offen={offen} onOffen={onOffen}>
-        <Field label="DATEV-Debitor" describedBy="personenkonten-hint">
-          {(control) => (
-            <input
-              {...control}
-              name="debitorNr"
-              value={debitorNr}
-              onChange={(e) => setDebitorNr(e.target.value)}
-              inputMode="numeric"
-              placeholder="optional, 10000 bis 69999"
-              className="mono"
-            />
-          )}
-        </Field>
-        <Field label="DATEV-Kreditor" describedBy="personenkonten-hint">
-          {(control) => (
-            <input
-              {...control}
-              name="kreditorNr"
-              value={kreditorNr}
-              onChange={(e) => setKreditorNr(e.target.value)}
-              inputMode="numeric"
-              placeholder="optional, 70000 bis 99999"
-              className="mono"
-            />
-          )}
-        </Field>
-        <p id="personenkonten-hint" className="field-hint" style={{ gridColumn: "1 / -1", margin: 0 }}>
-          Personenkonten für den DATEV-Export an die Steuerberatung, getrennt von Kunden- und Lieferantennummer.
-        </p>
+        <PersonenkontenFelder debitorNr={debitorNr} kreditorNr={kreditorNr} onDebitor={setDebitorNr} onKreditor={setKreditorNr} />
         <Field label="Stundensatz (€, optional)" hint="Vorgabe für neue Leistungseinträge dieses Kunden; jeder Eintrag behält den Satz vom Anlegen.">
           {(control) => (
             <input
@@ -186,7 +158,13 @@ export function ContactWeitereAngaben({
             </select>
           )}
         </Field>
-        <ZahlungszielFeld value={paymentTermDays} onChange={setPaymentTermDays} companyPaymentTermDays={companyPaymentTermDays} />
+        <ZahlungszielFeld
+          value={paymentTermDays}
+          onChange={setPaymentTermDays}
+          companyPaymentTermDays={companyPaymentTermDays}
+          ownSkonto={ownSkonto}
+          skontoRows={skontoRows}
+        />
         <Field label="Skonto">
           {(control) => (
             <select {...control} name="skonto" value={ownSkonto ? "eigen" : "vorgabe"} onChange={(e) => onOwnSkonto(e.target.value === "eigen")}>
@@ -218,10 +196,74 @@ export function ContactWeitereAngaben({
   );
 }
 
-/** Leer heißt: das Zahlungsziel aus den Einstellungen gilt für neue Rechnungen an diesen Kunden */
-function ZahlungszielFeld({ value, onChange, companyPaymentTermDays }: { value: string; onChange: (value: string) => void; companyPaymentTermDays: number }) {
+/** DATEV-Personenkonten, ein Hinweis für beide Felder */
+function PersonenkontenFelder({
+  debitorNr,
+  kreditorNr,
+  onDebitor,
+  onKreditor,
+}: {
+  debitorNr: string;
+  kreditorNr: string;
+  onDebitor: (value: string) => void;
+  onKreditor: (value: string) => void;
+}) {
   return (
-    <Field label="Zahlungsziel in Tagen" hint="Leer = wie in den Einstellungen.">
+    <>
+      <Field label="DATEV-Debitor" describedBy="personenkonten-hint">
+        {(control) => (
+          <input
+            {...control}
+            name="debitorNr"
+            value={debitorNr}
+            onChange={(e) => onDebitor(e.target.value)}
+            inputMode="numeric"
+            placeholder="optional, 10000 bis 69999"
+            className="mono"
+          />
+        )}
+      </Field>
+      <Field label="DATEV-Kreditor" describedBy="personenkonten-hint">
+        {(control) => (
+          <input
+            {...control}
+            name="kreditorNr"
+            value={kreditorNr}
+            onChange={(e) => onKreditor(e.target.value)}
+            inputMode="numeric"
+            placeholder="optional, 70000 bis 99999"
+            className="mono"
+          />
+        )}
+      </Field>
+      <p id="personenkonten-hint" className="field-hint" style={{ gridColumn: "1 / -1", margin: 0 }}>
+        Personenkonten für den DATEV-Export an die Steuerberatung, getrennt von Kunden- und Lieferantennummer.
+      </p>
+    </>
+  );
+}
+
+/** Leer heißt: das Zahlungsziel aus den Einstellungen gilt für neue Rechnungen an diesen Kunden */
+function ZahlungszielFeld({
+  value,
+  onChange,
+  companyPaymentTermDays,
+  ownSkonto,
+  skontoRows,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  companyPaymentTermDays: number;
+  ownSkonto: boolean;
+  skontoRows: readonly SkontoRow[];
+}) {
+  const tage = value.trim();
+  const hinweis = skontoHinweisOhneZiel(companyPaymentTermDays, {
+    paymentTermDays: tage === "" ? null : /^\d+$/.test(tage) ? Number(tage) : null,
+    skonto: ownSkonto ? parseSkontoRows(skontoRows).stufen : null,
+  });
+  return (
+    <Field label="Zahlungsziel in Tagen" hint={hinweis ?? "Leer = wie in den Einstellungen."}>
       {(control) => (
         <input
           {...control}

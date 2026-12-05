@@ -491,12 +491,13 @@ describe.skipIf(!testDatabaseUrl)("Angebote (Postgres)", () => {
   });
 
   it("Rechnung und Abschlag aus dem Angebot nehmen Ziel und Skonto des Kunden", async () => {
-    await sql`update contacts set payment_term_days = 30, skonto = ${JSON.stringify([{ days: 10, percent: 200 }])}::jsonb where id = ${contactId}`;
+    await sql`update company set payment_term_days = 14`;
+    await sql`update contacts set payment_term_days = 30, skonto = ${JSON.stringify([{ days: 20, percent: 200 }])}::jsonb where id = ${contactId}`;
     const quote = await quotes.finalizeQuote(actor, (await quotes.createQuoteDraft(actor, draft())).id);
     const abschlagEntwurf = await quotes.quoteToInvoice(actor, quote.id, "2026-10-20", "abschlag");
-    expect(abschlagEntwurf).toMatchObject({ paymentTermDays: 30, skonto: [{ days: 10, percent: 200 }] });
+    expect(abschlagEntwurf).toMatchObject({ paymentTermDays: 30, skonto: [{ days: 20, percent: 200 }] });
     const invoice = await quotes.quoteToInvoice(actor, quote.id, "2026-10-20");
-    expect(invoice).toMatchObject({ paymentTermDays: 30, skonto: [{ days: 10, percent: 200 }] });
+    expect(invoice).toMatchObject({ paymentTermDays: 30, skonto: [{ days: 20, percent: 200 }] });
 
     await sql`update contacts set payment_term_days = 60, skonto = ${JSON.stringify([
       { days: 14, percent: 300 },

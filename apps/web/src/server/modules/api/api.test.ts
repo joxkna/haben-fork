@@ -123,6 +123,18 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
       const gesendet = await call(t, "POST", path, { ...vorlage(contact.json!.id), paymentTermDays: 0 });
       expect((await rechnungen.getRecurring(gesendet.json!.id as string))?.recurring.paymentTermDays).toBe(0);
       expect(saved?.invoices).toEqual([]);
+      await sql`update company set payment_term_days = 14`;
+      await sql`update contacts set payment_term_days = 30, skonto = ${JSON.stringify([{ days: 20, percent: 200 }])}::jsonb where id = ${String(contact.json!.id)}`;
+      const mitStufe = await call(t, "POST", path, { ...vorlage(contact.json!.id), nextDate: today, endDate: today });
+      expect(mitStufe.status).toBe(201);
+      const vorlagenId = mitStufe.json!.id as string;
+      expect((await rechnungen.getRecurring(vorlagenId))?.recurring.paymentTermDays).toBe(30);
+      await sql`update recurring_invoices set active = true where id = ${vorlagenId}`;
+      const lauf = await rechnungen.runDueRecurring(today, kleinunternehmerStand);
+      expect(lauf.errors).toEqual([]);
+      expect(await sql`select payment_term_days, skonto from invoices where recurring_id = ${vorlagenId}`).toEqual([
+        { payment_term_days: 30, skonto: [{ days: 20, percent: 200 }] },
+      ]);
     });
 
     it("nimmt wöchentliche Intervalle an und lehnt unbekannte ab", async () => {
@@ -655,11 +667,11 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
       const t = await token(["rechnungen:entwuerfe", "kontakte:schreiben"]);
       const contact = (await call(t, "POST", "/kontakte", kunde)).json as { id: string };
       expect((await call(t, "POST", "/kontakte", { ...kunde, name: "Mit Ziel", paymentTermDays: 30 })).status).toBe(400);
-      await sql`update contacts set payment_term_days = 30, skonto = ${JSON.stringify([{ days: 10, percent: 200 }])}::jsonb where id = ${contact.id}`;
+      await sql`update contacts set payment_term_days = 30, skonto = ${JSON.stringify([{ days: 20, percent: 200 }])}::jsonb where id = ${contact.id}`;
       await sql`update company set payment_term_days = 14, bundesland = 'BY'`;
       const created = await call(t, "POST", "/rechnungen", draft({ contactId: contact.id, issueDate: "2026-01-02" }));
       expect(created.status).toBe(201);
-      expect(created.json).toMatchObject({ paymentTermDays: 30, dueDate: "2026-02-02", skonto: [{ days: 10, percent: 200 }] });
+      expect(created.json).toMatchObject({ paymentTermDays: 30, dueDate: "2026-02-02", skonto: [{ days: 20, percent: 200 }] });
       const explicit = await call(t, "POST", "/rechnungen", draft({ contactId: contact.id, paymentTermDays: 7 }));
       expect(explicit.json).toMatchObject({ paymentTermDays: 7 });
       const anderer = (await call(t, "POST", "/kontakte", { ...kunde, name: "Anderer Kunde" })).json as { id: string };
@@ -667,6 +679,11 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
       const patched = await call(t, "PATCH", `/rechnungen/${created.json!.id}`, { contactId: anderer.id });
       expect(patched.status).toBe(200);
       expect(patched.json).toMatchObject({ contactId: anderer.id, paymentTermDays: 30 });
+      const ohneZiel = (await call(t, "POST", "/kontakte", { ...kunde, name: "Nur Skonto" })).json as { id: string };
+      await sql`update contacts set payment_term_days = null, skonto = ${JSON.stringify([{ days: 20, percent: 200 }])}::jsonb where id = ${ohneZiel.id}`;
+      const gekappt = await call(t, "POST", "/rechnungen", draft({ contactId: ohneZiel.id, issueDate: "2026-01-02" }));
+      expect(gekappt.status).toBe(201);
+      expect(gekappt.json).toMatchObject({ paymentTermDays: 14, skonto: [] });
     });
 
     it("dieselbe externe Referenz liefert den vorhandenen Entwurf mit 200 statt eines Duplikats, auch gleichzeitig", async () => {

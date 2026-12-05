@@ -1,4 +1,5 @@
 import type { Recurrence } from "@haben/core";
+import { zahlungszielNeuerVorlage } from "../../../lib/zahlungsziel-vorlage.ts";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
@@ -248,6 +249,16 @@ describe.skipIf(!testDatabaseUrl)("Wiederkehrende Rechnungen (Postgres)", () => 
     await expect(recurring.deleteRecurring(actor, created.id)).rejects.toThrow("Deaktiviere");
     const unused = await recurring.createRecurring(actor, template({ nextDate: "2027-01-01" }));
     await recurring.deleteRecurring(actor, unused.id);
+  });
+
+  it("eine neue Vorlage mit Kundenziel 30 behält im Lauf die Stufe von 20 Tagen", async () => {
+    await sql`update company set payment_term_days = 14`;
+    await sql`update contacts set payment_term_days = 30, skonto = ${JSON.stringify([{ days: 20, percent: 200 }])}::jsonb where id = ${contactId}`;
+    const ziel = zahlungszielNeuerVorlage({ paymentTermDays: 30 }, 14);
+    expect(ziel).toBe(30);
+    await recurring.createRecurring(actor, template({ paymentTermDays: ziel!, nextDate: "2026-09-30", endDate: "2026-09-30" }));
+    expect((await recurring.runDueRecurring("2026-09-30", kleinunternehmerStand)).errors).toEqual([]);
+    expect(await sql`select payment_term_days, skonto from invoices`).toEqual([{ payment_term_days: 30, skonto: [{ days: 20, percent: 200 }] }]);
   });
 
   it("der Lauf nimmt das Ziel der Vorlage, nicht ein später gesetztes Ziel des Kunden", async () => {

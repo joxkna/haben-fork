@@ -44,6 +44,16 @@ describe("customerDraft (#1557)", () => {
       paymentTermDays: 30,
       skonto: firmenSkonto,
     });
+    // Eigenes Skonto mit Frist über dem Firmenziel, eigenes Ziel 30: die Stufe bleibt
+    expect(customerDraft(draft, [{ ...kunde, paymentTermDays: 30, skonto: [{ days: 20, percent: 200 }] }], "k1", firmenSkonto)).toMatchObject({
+      paymentTermDays: 30,
+      skonto: [{ days: 20, percent: 200 }],
+    });
+    // Eigenes Skonto, kein eigenes Ziel: die Rechnung hat das Firmenziel, die längere Stufe entfällt
+    expect(customerDraft(draft, [{ ...kunde, paymentTermDays: null, skonto: [{ days: 20, percent: 200 }] }], "k1", firmenSkonto)).toMatchObject({
+      paymentTermDays: 14,
+      skonto: [],
+    });
   });
 
   it("übernimmt das bevorzugte Zahlungskonto des Kunden, solange es das Konto gibt (#1887)", () => {

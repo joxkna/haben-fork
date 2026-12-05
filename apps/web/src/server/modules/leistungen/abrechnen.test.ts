@@ -111,10 +111,10 @@ describe.skipIf(!testDatabaseUrl)("Leistungen abrechnen (Postgres, #417)", () =>
       { days: 10, percent: 200 },
       { days: 30, percent: 100 },
     ])}::jsonb`;
-    await sql`update contacts set payment_term_days = 30, skonto = ${JSON.stringify([{ days: 10, percent: 200 }])}::jsonb where id = ${kunde}`;
+    await sql`update contacts set payment_term_days = 30, skonto = ${JSON.stringify([{ days: 20, percent: 200 }])}::jsonb where id = ${kunde}`;
     const { invoiceId } = await abrechnen_(kunde, [await eintrag()]);
     const [row] = await sql`select payment_term_days, skonto from invoices where id = ${invoiceId}`;
-    expect(row).toEqual({ payment_term_days: 30, skonto: [{ days: 10, percent: 200 }] });
+    expect(row).toEqual({ payment_term_days: 30, skonto: [{ days: 20, percent: 200 }] });
   });
 
   it("eine Position je Stundensatz; die Menge wird einmal gerundet, nicht je Eintrag", async () => {

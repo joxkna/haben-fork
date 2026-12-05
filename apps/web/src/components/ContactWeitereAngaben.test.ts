@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { ContactInput } from "../server/modules/stammdaten/index.ts";
+import { formatPercent } from "@haben/core";
 import { ContactWeitereAngaben, feldFehler, type KontaktWeitereWerte, kontaktWeitereKurz, weitereAngabenFeld } from "./ContactWeitereAngaben.tsx";
 
 const leer: KontaktWeitereWerte = {
@@ -82,6 +83,24 @@ describe("Weitere Angaben am Kontakt", () => {
     expect(zu).toContain('value="70815"');
     expect(zu).toContain("Unsere Lieferantennummer 70815");
     expect(render(true)).toMatch(/<details[^>]* open/);
+  });
+
+  it("weist auf eine Skontostufe hin, die länger ist als das Firmenziel, ohne das Speichern zu sperren", () => {
+    const html = renderToStaticMarkup(
+      createElement(ContactWeitereAngaben, {
+        initial,
+        ownSkonto: true,
+        onOwnSkonto: () => {},
+        skontoRows: [{ key: 1, percent: "2", days: "20" }],
+        onSkontoRows: () => {},
+        offen: true,
+        onOffen: () => {},
+        companyPaymentTermDays: 14,
+      }),
+    );
+    const satz = `Die Stufe ${formatPercent(200)} in 20 Tagen gilt nur bei einem Zahlungsziel ab 20 Tagen. Trage dafür ein Zahlungsziel ein.`;
+    expect(html).toContain(`class="field-hint">${satz}`);
+    expect(html).not.toContain(`class="field-error">${satz}`);
   });
 
   it("schreibt „1 Tag“ im Singular", () => {
