@@ -1,3 +1,5 @@
+import type { SkontoStufe } from "@haben/core";
+import { zahlungsVorgabe } from "@haben/core";
 import type { DeliveryAddress } from "@haben/dokumente";
 import type { DraftInput } from "../server/modules/rechnungen/index.ts";
 
@@ -41,6 +43,8 @@ interface DraftContact<S, L> {
   leitwegId: string | null;
   language: L;
   skonto: S[] | null;
+  /** Eigenes Zahlungsziel; null = das des Entwurfs (Firmendaten) */
+  paymentTermDays: number | null;
   bankverbindungId?: string | null;
   lieferanschriften?: readonly (DeliveryAddress & { vorgabe: boolean })[];
 }
@@ -58,10 +62,10 @@ export function lieferVorgabe(saved: DraftContact<unknown, unknown>["lieferansch
 
 /**
  * Neuer Entwurf für einen Kunden (Kontaktseite, #1557; Schlussrechnung) mit seinen Vorgaben wie beim Wählen im Editor
- * (chooseContact in use-invoice-editor-figures.ts): Format (mit Leitweg-ID XRechnung), Sprache, Skonto ohne Fristen über das
- * Zahlungsziel hinaus, der einzige aktive Ansprechpartner (einzigerAnsprechpartner), das bevorzugte Zahlungskonto (#1887), die Lieferanschrift aus der Vorgabe (#913). null, wenn der Kontakt fehlt (archiviert, unbekannt) oder kein Kunde ist.
+ * (chooseContact in use-invoice-editor-figures.ts): Format (mit Leitweg-ID XRechnung), Sprache, Zahlungsziel des Kunden
+ * sonst aus dem Entwurf, Skonto ohne Fristen über dieses Ziel hinaus, der einzige aktive Ansprechpartner (einzigerAnsprechpartner), das bevorzugte Zahlungskonto (#1887), die Lieferanschrift aus der Vorgabe (#913). null, wenn der Kontakt fehlt (archiviert, unbekannt) oder kein Kunde ist.
  */
-export function customerDraft<S extends { days: number }, L, D extends { format: InvoiceFormat; paymentTermDays: number }>(
+export function customerDraft<S extends SkontoStufe, L, D extends { format: InvoiceFormat; paymentTermDays: number; skonto: readonly S[] }>(
   draft: D,
   contacts: readonly DraftContact<S, L>[],
   contactId: string | null | undefined,
@@ -82,12 +86,14 @@ export function customerDraft<S extends { days: number }, L, D extends { format:
   | null {
   const contact = contacts.find((c) => c.id === contactId && c.isCustomer);
   if (!contact) return null;
+  const vorgabe = zahlungsVorgabe({ paymentTermDays: draft.paymentTermDays, skonto: companySkonto }, contact);
   return {
     ...draft,
     contactId: contact.id,
     language: contact.language,
     format: contact.defaultFormat ?? (contact.leitwegId ? ("xrechnung-cii" as const) : draft.format),
-    skonto: (contact.skonto ?? companySkonto).filter((s) => s.days <= draft.paymentTermDays),
+    paymentTermDays: vorgabe.paymentTermDays,
+    skonto: vorgabe.skonto,
     contactPersonId: einzigerAnsprechpartner(persons, contact.id),
     bankverbindungId: bankverbindungen.some((b) => b.id === contact.bankverbindungId) ? contact.bankverbindungId! : null,
     deliveryAddress: lieferVorgabe(contact.lieferanschriften),

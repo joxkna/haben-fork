@@ -1,4 +1,4 @@
-import { PAYMENT_METHODS, PRICE_MODES, RECURRENCE_KEYS, SERVICE_PERIOD_KEYS, TAX_TREATMENT_KEYS } from "@haben/core";
+import { PAYMENT_METHODS, paymentTermDaysSchema, PRICE_MODES, RECURRENCE_KEYS, SERVICE_PERIOD_KEYS, TAX_TREATMENT_KEYS } from "@haben/core";
 import { z } from "zod";
 import { draftLineSchema } from "./draft-line.ts";
 import { outgoingTaxDetailsSchema } from "./tax-details.ts";
@@ -10,7 +10,7 @@ export const recurringInputSchema = z.object({
   active: z.boolean(),
   contactId: z.uuid(),
   format: z.enum(["zugferd", "xrechnung-cii", "xrechnung-ubl"]),
-  paymentTermDays: z.number().int().min(0).max(120),
+  paymentTermDays: paymentTermDaysSchema,
   /** Einleitung über den Positionen; Platzhalter wie bei den Positionen */
   intro: z.string().max(2000).default(""),
   note: z.string().max(2000),

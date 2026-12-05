@@ -12,6 +12,7 @@ import {
   privatZulaessig,
   legalInfoGaps,
   MAX_DUNNING_FEE,
+  paymentTermDaysSchema,
   skontoProblem,
   skontoStufenSchema,
   toElsterSteuernummer,
@@ -100,7 +101,7 @@ export const companySchema = z
     /** GmbH und UG: Pflichtangaben auf Geschäftsbriefen (§ 35a Abs. 1 GmbHG); Geschäftsführer einer je Zeile */
     geschaeftsfuehrer: z.string().trim().max(1000).default(""),
     aufsichtsratVorsitz: z.string().trim().max(200).default(""),
-    paymentTermDays: z.number().int().min(0).max(120),
+    paymentTermDays: paymentTermDaysSchema,
     /** Vorgabe für das Skonto neuer Rechnungen; fehlt = unverändert */
     skonto: z.optional(skontoStufenSchema),
     /** Eigener Satz unter der Summe (#1211) mit Belegplatzhaltern; die Vorgabe selbst wird leer gespeichert, die Länge zählt danach. Fehlt = unverändert */

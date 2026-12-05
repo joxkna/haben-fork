@@ -33,6 +33,7 @@ import {
   type QuoteListStatus,
   outgoingTaxIssues,
   treatmentIssues,
+  zahlungsVorgabe,
 } from "@haben/core";
 import { buildQuotePdf, texts, type QuoteDocument, type QuoteDocumentLine } from "@haben/dokumente";
 import { and, asc, desc, eq, or, sql } from "drizzle-orm";
@@ -59,7 +60,6 @@ import { listQuoteDefaultAttachments } from "./quote-default-attachments.ts";
 import { quoteChoices, storeQuoteChoices } from "./quote-choices.ts";
 import { documentReferences, referenceColumns, referenceFieldsSchema, referencesFromQuote } from "./order-references.ts";
 import { deliveryAddressColumn, deliveryAddressField, documentDeliveryAddress } from "./delivery-address.ts";
-import { defaultSkonto } from "./skonto.ts";
 import { outgoingTaxColumns, outgoingTaxDetailsSchema } from "./tax-details.ts";
 import { angebotMitPlatzhaltern, mitVorlage, textMitVorlage } from "./beleg-platzhalter.ts";
 
@@ -686,8 +686,7 @@ export async function quoteToInvoice(
         issueDate: today,
         serviceFrom: newFinal ? today : locked.serviceFrom,
         serviceTo: newFinal ? null : locked.serviceTo,
-        paymentTermDays: company.paymentTermDays,
-        skonto: defaultSkonto(company, contact, company.paymentTermDays),
+        ...zahlungsVorgabe(company, contact),
         format: contact?.defaultFormat ?? (contact?.leitwegId ? "xrechnung-cii" : company.defaultFormat),
         intro: mitVorlage(locked).intro,
         note: texts(locked.language).fromQuote(locked.number ?? "", texts(locked.language).date(locked.issueDate)),

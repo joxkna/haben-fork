@@ -489,4 +489,29 @@ describe.skipIf(!testDatabaseUrl)("Angebote (Postgres)", () => {
     ]);
     expect((await quotes.getQuote(vorlage.id))!.quote).toMatchObject({ status: "draft", issueDate: "2026-10-01", intro: "Wartungspaket" });
   });
+
+  it("Rechnung und Abschlag aus dem Angebot nehmen Ziel und Skonto des Kunden", async () => {
+    await sql`update contacts set payment_term_days = 30, skonto = ${JSON.stringify([{ days: 10, percent: 200 }])}::jsonb where id = ${contactId}`;
+    const quote = await quotes.finalizeQuote(actor, (await quotes.createQuoteDraft(actor, draft())).id);
+    const abschlagEntwurf = await quotes.quoteToInvoice(actor, quote.id, "2026-10-20", "abschlag");
+    expect(abschlagEntwurf).toMatchObject({ paymentTermDays: 30, skonto: [{ days: 10, percent: 200 }] });
+    const invoice = await quotes.quoteToInvoice(actor, quote.id, "2026-10-20");
+    expect(invoice).toMatchObject({ paymentTermDays: 30, skonto: [{ days: 10, percent: 200 }] });
+
+    await sql`update contacts set payment_term_days = 60, skonto = ${JSON.stringify([
+      { days: 14, percent: 300 },
+      { days: 30, percent: 200 },
+      { days: 45, percent: 100 },
+    ])}::jsonb where id = ${contactId}`;
+    const weiter = await quotes.finalizeQuote(actor, (await quotes.createQuoteDraft(actor, draft({ intro: "Weiter" }))).id);
+    const weit = await quotes.quoteToInvoice(actor, weiter.id, "2026-10-21");
+    expect(weit).toMatchObject({
+      paymentTermDays: 60,
+      skonto: [
+        { days: 14, percent: 300 },
+        { days: 30, percent: 200 },
+        { days: 45, percent: 100 },
+      ],
+    });
+  });
 });

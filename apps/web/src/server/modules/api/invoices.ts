@@ -164,11 +164,20 @@ async function lastschriftProblem(input: z.output<typeof draftSchema>): Promise<
   return null;
 }
 
-/** Vorgaben eines Kunden wie im Rechnungseditor (chooseContact): sein Format, mit Leitweg-ID XRechnung, und seine Sprache */
-function contactDefaults(contact: Contact | undefined): { format?: NonNullable<Contact["defaultFormat"]>; language?: Contact["language"] } {
+/** Vorgaben eines Kunden wie im Rechnungseditor (chooseContact): Format, mit Leitweg-ID XRechnung, Sprache und eigenes Zahlungsziel */
+function contactDefaults(contact: Contact | undefined): {
+  format?: NonNullable<Contact["defaultFormat"]>;
+  language?: Contact["language"];
+  paymentTermDays?: number;
+} {
   if (!contact) return {};
   const format = contact.defaultFormat ?? (contact.leitwegId ? "xrechnung-cii" : null);
-  return { ...(format ? { format } : {}), language: contact.language };
+  // 0 bleibt das Ziel; null lässt die Firmendaten stehen
+  return {
+    ...(format ? { format } : {}),
+    language: contact.language,
+    ...(contact.paymentTermDays != null ? { paymentTermDays: contact.paymentTermDays } : {}),
+  };
 }
 
 export async function listInvoicesHandler(request: ApiRequest): Promise<ApiResult> {
@@ -195,7 +204,7 @@ export async function getInvoiceHandler(request: ApiRequest): Promise<ApiResult>
 }
 
 /**
- * Neuer Entwurf mit den Vorgaben der Oberfläche (Zahlungsziel, Skonto, Format, Steuer aus den Firmendaten). Mit externer
+ * Neuer Entwurf mit den Vorgaben der Oberfläche (Zahlungsziel vom Kunden, sonst aus den Firmendaten, dazu Skonto, Format, Steuer). Mit externer
  * Referenz idempotent: gibt es sie schon, kommt diese Rechnung unverändert mit 200 zurück statt eines Duplikats.
  */
 export async function createInvoiceHandler(request: ApiRequest): Promise<ApiResult> {

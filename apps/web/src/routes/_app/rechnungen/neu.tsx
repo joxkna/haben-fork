@@ -64,6 +64,7 @@ function NewInvoicePage() {
       bundesland={data.bundesland}
       kleinunternehmer={data.kleinunternehmer}
       companySkonto={data.companySkonto}
+      companyPaymentTermDays={data.companyPaymentTermDays}
       articles={data.articles}
       units={data.units}
       textBlocks={data.textBlocks}

@@ -249,4 +249,11 @@ describe.skipIf(!testDatabaseUrl)("Wiederkehrende Rechnungen (Postgres)", () => 
     const unused = await recurring.createRecurring(actor, template({ nextDate: "2027-01-01" }));
     await recurring.deleteRecurring(actor, unused.id);
   });
+
+  it("der Lauf nimmt das Ziel der Vorlage, nicht ein später gesetztes Ziel des Kunden", async () => {
+    await sql`update contacts set payment_term_days = 60 where id = ${contactId}`;
+    await recurring.createRecurring(actor, template({ paymentTermDays: 14, nextDate: "2026-09-30", endDate: "2026-09-30" }));
+    expect((await recurring.runDueRecurring("2026-09-30", kleinunternehmerStand)).created).toBe(1);
+    expect(await sql`select payment_term_days from invoices`).toEqual([{ payment_term_days: 14 }]);
+  });
 });

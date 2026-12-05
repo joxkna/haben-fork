@@ -11,6 +11,7 @@ const leer: KontaktWeitereWerte = {
   leitwegId: "",
   unsereLieferantennummer: "",
   defaultFormat: "",
+  paymentTermDays: "",
   ownSkonto: false,
   skonto: [],
 };
@@ -38,7 +39,7 @@ function render(offen: boolean) {
 
 describe("Weitere Angaben am Kontakt", () => {
   it("nennt in der Überschrift, was gesetzt ist, sonst was im Bereich steht", () => {
-    expect(kontaktWeitereKurz(leer)).toBe("optional: DATEV-Konten, Skonto, Stundensatz, Leitweg-ID, Unsere Lieferantennummer, Rechnungsformat");
+    expect(kontaktWeitereKurz(leer)).toBe("optional: DATEV-Konten, Zahlungsziel, Skonto, Stundensatz, Leitweg-ID, Unsere Lieferantennummer, Rechnungsformat");
     expect(kontaktWeitereKurz({ ...leer, leitwegId: "991-01234-44", ownSkonto: true, skonto: [{ days: 10, percent: 200 }] })).toBe(
       "Leitweg-ID gesetzt · Skonto 2 % in 10 Tagen",
     );
@@ -73,7 +74,7 @@ describe("Weitere Angaben am Kontakt", () => {
     const zu = render(false);
     expect(zu).not.toMatch(/<details[^>]* open/);
     expect(zu).toContain("Leitweg-ID gesetzt");
-    for (const feld of ["debitorNr", "kreditorNr", "hourlyRateCents", "leitwegId", "unsereLieferantennummer", "defaultFormat"])
+    for (const feld of ["debitorNr", "kreditorNr", "hourlyRateCents", "leitwegId", "unsereLieferantennummer", "defaultFormat", "paymentTermDays"])
       expect(zu, feld).toContain(`name="${feld}"`);
     expect(zu).toContain('value="10050"');
     expect(zu).toContain('value="95,00"');
@@ -85,6 +86,10 @@ describe("Weitere Angaben am Kontakt", () => {
 
   it("schreibt „1 Tag“ im Singular", () => {
     expect(kontaktWeitereKurz({ ...leer, ownSkonto: true, skonto: [{ days: 1, percent: 300 }] })).toBe("Skonto 3 % in 1 Tag");
+    expect(kontaktWeitereKurz({ ...leer, paymentTermDays: "1" })).toBe("Zahlungsziel 1 Tag");
+    expect(kontaktWeitereKurz({ ...leer, paymentTermDays: "30", ownSkonto: true, skonto: [{ days: 10, percent: 200 }] })).toBe(
+      "Zahlungsziel 30 Tage · Skonto 2 % in 10 Tagen",
+    );
   });
 
   it("erkennt das Feld im Bereich an `felder` des Fehlers, vom Server und aus dem Browser", () => {

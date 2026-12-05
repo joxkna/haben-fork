@@ -90,6 +90,31 @@ describe.skipIf(!testDatabaseUrl)("Zahlungsart Lastschrift an Rechnung und Vorla
     expect(final.xml).toContain("ziehen wir am 16.11.2026 per SEPA-Lastschrift");
   });
 
+  it("ein längeres Kundenziel verschiebt Fälligkeit und Einzugstag, auch über ein Wochenende", async () => {
+    const frueh = await mandates.createMandate(
+      actor,
+      contactId,
+      {
+        reference: "KD-1042-FRUEH",
+        signedOn: "2025-12-01",
+        scheme: "CORE",
+        firstSequence: "FRST",
+        debtorName: "Nordwerk Software GmbH",
+        debtorIban: "DE02120300000000202051",
+      },
+      "2026-01-02",
+    );
+    await sql`update contacts set payment_term_days = 30 where id = ${contactId}`;
+    const { zahlungsVorgabe } = await import("@haben/core");
+    const contact = (await contacts.getContact(contactId))!.contact;
+    const vorgabe = zahlungsVorgabe({ paymentTermDays: 14, skonto: [] }, contact);
+    const created = await draft({ issueDate: "2026-01-02", paymentTermDays: vorgabe.paymentTermDays, skonto: vorgabe.skonto, sepaMandateId: frueh });
+    const final = await invoices.finalizeInvoice(actor, created.id, kleinunternehmerStand);
+    // 02.01.2026 plus 30 Tage ist ein Sonntag, der nächste Werktag der 02.02.2026
+    expect(final.dueDate).toBe("2026-02-02");
+    expect(final.xml).toContain("ziehen wir am 02.02.2026 per SEPA-Lastschrift");
+  });
+
   it("ohne Zahlungsart bleibt es die Überweisung wie bisher", async () => {
     const created = await draft({ paymentMethod: undefined, sepaMandateId: undefined });
     expect(created).toMatchObject({ paymentMethod: "ueberweisung", sepaMandateId: null });

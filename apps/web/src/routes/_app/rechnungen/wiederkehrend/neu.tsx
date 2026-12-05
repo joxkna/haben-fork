@@ -59,6 +59,8 @@ function NewRecurringPage() {
           paymentMethod: "ueberweisung",
         }}
         contacts={contacts}
+        companyPaymentTermDays={defaults.paymentTermDays}
+        neu
         textBlocks={textBlocks}
         units={units}
         kleinunternehmer={defaults.kleinunternehmer}

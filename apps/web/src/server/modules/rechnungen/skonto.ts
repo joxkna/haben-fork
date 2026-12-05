@@ -1,4 +1,4 @@
-import { MAX_SKONTO_STUFEN, SKONTO_STUFEN_MAX_MESSAGE, skontoStufeSchema, sortSkonto, type SkontoStufe } from "@haben/core";
+import { MAX_SKONTO_STUFEN, SKONTO_STUFEN_MAX_MESSAGE, skontoStufeSchema, zahlungsVorgabe, type SkontoStufe } from "@haben/core";
 import { z } from "zod";
 
 /**
@@ -16,5 +16,5 @@ export function defaultSkonto(
   contact: { skonto: SkontoStufe[] | null } | null | undefined,
   paymentTermDays: number,
 ): SkontoStufe[] {
-  return sortSkonto(contact?.skonto ?? company.skonto).filter((s) => s.days <= paymentTermDays);
+  return zahlungsVorgabe({ paymentTermDays, skonto: contact?.skonto ?? company.skonto }, null).skonto;
 }

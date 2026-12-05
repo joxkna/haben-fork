@@ -64,6 +64,39 @@ describe.skipIf(!testDatabaseUrl)("Weitere Angaben am Kontakt: Fehler des Server
     expect(weitereAngabenFeld(serverFehler({ hourlyRateCents: -1 }))).toBe("hourlyRateCents");
   });
 
+  it("Zahlungsziel: 121 abgelehnt, eigenes Skonto über dem Ziel abgelehnt, geerbtes erlaubt", () => {
+    expect(weitereAngabenFeld(serverFehler({ paymentTermDays: 121 }))).toBe("paymentTermDays");
+    expect(weitereAngabenFeld(serverFehler({ paymentTermDays: 1.5 }))).toBe("paymentTermDays");
+    const zuLang = serverFehler({ paymentTermDays: 20, skonto: [{ days: 30, percent: 200 }] });
+    expect(zuLang.message).toBe("Die Skontofrist von 30 Tagen ist länger als das Zahlungsziel von 20 Tagen.");
+    expect(weitereAngabenFeld(zuLang)).toBe("skonto");
+    expect(contacts.contactSchema.safeParse({ ...gueltig, paymentTermDays: 7, skonto: null }).success).toBe(true);
+    expect(contacts.contactSchema.safeParse({ ...gueltig, paymentTermDays: 0 }).success).toBe(true);
+    expect(contacts.contactSchema.safeParse({ ...gueltig, paymentTermDays: 120 }).success).toBe(true);
+  });
+
+  it("speichert ein Zahlungsziel, leert es auf null und lässt ein Speichern ohne das Feld stehen", async () => {
+    await leeren(sql)`truncate contact_versions, contacts, company cascade`;
+    await sql`insert into company (id, name, payment_term_days, skonto) values (1, 'Testfirma', 14, ${JSON.stringify([{ days: 14, percent: 200 }])}::jsonb)`;
+    const angelegt = await contacts.createContact("test-user", { ...gueltig, name: "Mit Ziel", paymentTermDays: 30 });
+    expect(angelegt.paymentTermDays).toBe(30);
+    const geleert = await contacts.updateContact("test-user", angelegt.id, { ...gueltig, name: "Mit Ziel", paymentTermDays: null });
+    expect(geleert.paymentTermDays).toBeNull();
+    const bleibt = await contacts.createContact("test-user", { ...gueltig, name: "Bleibt", paymentTermDays: 30 });
+    const { paymentTermDays: _weg, ...ohneZiel } = { ...gueltig, name: "Bleibt", paymentTermDays: 30 as number | null };
+    await contacts.updateContact("test-user", bleibt.id, ohneZiel);
+    expect(await sql`select payment_term_days from contacts where id = ${bleibt.id}`).toEqual([{ payment_term_days: 30 }]);
+    // Geerbtes Skonto der Firma ist länger als das eigene Ziel: kein Speicherfehler, die Rechnung filtert
+    const geerbt = await contacts.createContact("test-user", { ...gueltig, name: "Geerbt", paymentTermDays: 7, skonto: null });
+    expect(geerbt).toMatchObject({ paymentTermDays: 7, skonto: null });
+  });
+
+  it("der Check der Spalte lässt 0, 120 und null zu und lehnt 121 ab", async () => {
+    await leeren(sql)`truncate contact_versions, contacts cascade`;
+    await sql`insert into contacts (name, payment_term_days) values ('Null', null), ('Rand', 0), ('Max', 120)`;
+    await expect(sql`insert into contacts (name, payment_term_days) values ('Zu lang', 121)`).rejects.toThrow(/contacts_payment_term_days_bereich/);
+  });
+
   it("Debitor und Kreditor außerhalb des Bereichs", () => {
     expect(weitereAngabenFeld(serverFehler({ debitorNr: 5 }))).toBe("debitorNr");
     expect(weitereAngabenFeld(serverFehler({ kreditorNr: 5 }))).toBe("kreditorNr");

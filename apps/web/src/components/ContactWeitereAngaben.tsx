@@ -15,6 +15,8 @@ export interface KontaktWeitereWerte {
   leitwegId: string;
   unsereLieferantennummer: string;
   defaultFormat: InvoiceFormat | "";
+  /** Zahlungsziel in Tagen; leer = wie in den Einstellungen */
+  paymentTermDays: string;
   /** Skonto: false = wie in den Einstellungen, true = eigene Stufen (leer = ohne Skonto) */
   ownSkonto: boolean;
   skonto: readonly SkontoStufe[];
@@ -24,6 +26,7 @@ export interface KontaktWeitereWerte {
 
 /** Was in „Weitere Angaben“ gesetzt ist, für die Überschrift des zugeklappten Bereichs: „Leitweg-ID gesetzt · Skonto 2 % in 10 Tagen“ */
 export function kontaktWeitereKurz(werte: KontaktWeitereWerte): string {
+  const tage = werte.paymentTermDays.trim();
   const skonto = werte.ownSkonto
     ? werte.skonto.length > 0
       ? `Skonto ${werte.skonto.map((s) => `${formatHundredths(s.percent).replace(/,00$/, "")} % in ${s.days} ${s.days === 1 ? "Tag" : "Tagen"}`).join(", ")}`
@@ -36,12 +39,13 @@ export function kontaktWeitereKurz(werte: KontaktWeitereWerte): string {
     werte.leitwegId.trim() && "Leitweg-ID gesetzt",
     werte.unsereLieferantennummer.trim() && `Unsere Lieferantennummer ${werte.unsereLieferantennummer.trim()}`,
     werte.defaultFormat && `Format ${FORMAT_LABEL[werte.defaultFormat].split(" · ")[0]}`,
+    tage && `Zahlungsziel ${tage} ${tage === "1" ? "Tag" : "Tage"}`,
     skonto,
     werte.bankverbindung && `Zahlungskonto ${werte.bankverbindung}`,
   ]
     .filter(Boolean)
     .join(" · ");
-  return gesetzt || "optional: DATEV-Konten, Skonto, Stundensatz, Leitweg-ID, Unsere Lieferantennummer, Rechnungsformat";
+  return gesetzt || "optional: DATEV-Konten, Zahlungsziel, Skonto, Stundensatz, Leitweg-ID, Unsere Lieferantennummer, Rechnungsformat";
 }
 
 /** Die Felder im Bereich, benannt wie im Formular und in `contactSchema`; ein Fehler nennt sie in `felder` (UserError, Pfad der Zod-Prüfung) */
@@ -52,6 +56,7 @@ const WEITERE_FELDER = [
   "leitwegId",
   "unsereLieferantennummer",
   "defaultFormat",
+  "paymentTermDays",
   "skonto",
   "bankverbindungId",
 ] as const;
@@ -76,6 +81,7 @@ export function ContactWeitereAngaben({
   offen,
   onOffen,
   bankverbindungen = { liste: [], standardIban: "" },
+  companyPaymentTermDays = 14,
 }: {
   initial: ContactInput;
   ownSkonto: boolean;
@@ -84,8 +90,9 @@ export function ContactWeitereAngaben({
   onSkontoRows: (rows: SkontoRow[]) => void;
   offen: boolean;
   onOffen: (offen: boolean) => void;
-  /** Weitere Zahlungskonten (#1887); ohne keine Auswahl */
+  /** Weitere Zahlungskonten (#1887); ohne keine Auswahl. paymentTermDays: Zahlungsziel der Firma für den Platzhalter */
   bankverbindungen?: { liste: readonly BankverbindungOption[]; standardIban: string };
+  companyPaymentTermDays?: number;
 }) {
   const [debitorNr, setDebitorNr] = useState(String(initial.debitorNr ?? ""));
   const [kreditorNr, setKreditorNr] = useState(String(initial.kreditorNr ?? ""));
@@ -93,8 +100,8 @@ export function ContactWeitereAngaben({
   const [leitwegId, setLeitwegId] = useState(initial.leitwegId);
   const [unsereLieferantennummer, setUnsereLieferantennummer] = useState(initial.unsereLieferantennummer ?? "");
   const [defaultFormat, setDefaultFormat] = useState<InvoiceFormat | "">(initial.defaultFormat ?? "");
+  const [paymentTermDays, setPaymentTermDays] = useState(initial.paymentTermDays == null ? "" : String(initial.paymentTermDays));
   const [bankverbindungId, setBankverbindungId] = useState(initial.bankverbindungId ?? "");
-  const bankverbindung = bankverbindungen.liste.find((b) => b.id === bankverbindungId)?.bezeichnung ?? "";
   const kurz = kontaktWeitereKurz({
     debitorNr,
     kreditorNr,
@@ -102,9 +109,10 @@ export function ContactWeitereAngaben({
     leitwegId,
     unsereLieferantennummer,
     defaultFormat,
+    paymentTermDays,
     ownSkonto,
     skonto: parseSkontoRows(skontoRows).stufen,
-    bankverbindung,
+    bankverbindung: bankverbindungen.liste.find((b) => b.id === bankverbindungId)?.bezeichnung ?? "",
   });
   return (
     <div className="form-section">
@@ -178,6 +186,7 @@ export function ContactWeitereAngaben({
             </select>
           )}
         </Field>
+        <ZahlungszielFeld value={paymentTermDays} onChange={setPaymentTermDays} companyPaymentTermDays={companyPaymentTermDays} />
         <Field label="Skonto">
           {(control) => (
             <select {...control} name="skonto" value={ownSkonto ? "eigen" : "vorgabe"} onChange={(e) => onOwnSkonto(e.target.value === "eigen")}>
@@ -206,6 +215,24 @@ export function ContactWeitereAngaben({
         />
       </WeitereAngaben>
     </div>
+  );
+}
+
+/** Leer heißt: das Zahlungsziel aus den Einstellungen gilt für neue Rechnungen an diesen Kunden */
+function ZahlungszielFeld({ value, onChange, companyPaymentTermDays }: { value: string; onChange: (value: string) => void; companyPaymentTermDays: number }) {
+  return (
+    <Field label="Zahlungsziel in Tagen" hint="Leer = wie in den Einstellungen.">
+      {(control) => (
+        <input
+          {...control}
+          name="paymentTermDays"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          inputMode="numeric"
+          placeholder={`wie in den Einstellungen (${companyPaymentTermDays})`}
+        />
+      )}
+    </Field>
   );
 }
 

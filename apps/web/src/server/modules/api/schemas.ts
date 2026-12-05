@@ -71,12 +71,14 @@ export const page = <T extends z.ZodType>(item: T) =>
 
 // ── Kontakte ──────────────────────────────────────────────────────────────────
 
-const contactFields = contactInputSchema.shape;
+/** Zahlungsziel bleibt der Oberfläche: die Kontakt-API nimmt es nicht an (Folge: Kontakt-API und Stammdatenexport) */
+const { paymentTermDays: _zahlungsziel, ...contactApiShape } = contactInputSchema.shape;
+const contactFields = contactApiShape;
 
 /** Neuer Kontakt: nur der Name ist Pflicht, der Rest hat die Vorgaben der Oberfläche */
 export const contactCreateSchema = z
   .object({
-    ...contactInputSchema.partial().shape,
+    ...z.object(contactApiShape).partial().shape,
     name: contactFields.name,
     kundennummer: contactFields.kundennummer.optional().describe("Leer: Haben vergibt die nächste Kundennummer, wenn ein Format eingestellt ist"),
     land: contactFields.land.optional().describe("Ländercode nach ISO 3166-1, Vorgabe DE"),
@@ -86,7 +88,7 @@ export const contactCreateSchema = z
   .register(requestSchemas, { id: "ContactCreate" });
 
 /** Änderung: nur die genannten Felder, der Rest bleibt */
-export const contactPatchSchema = contactInputSchema.partial().strict().register(requestSchemas, { id: "ContactPatch" });
+export const contactPatchSchema = z.object(contactApiShape).partial().strict().register(requestSchemas, { id: "ContactPatch" });
 
 export const CONTACT_DEFAULTS = {
   kundennummer: "",
@@ -194,7 +196,7 @@ const draftApiFields = {
   serviceFrom: draftFields.serviceFrom,
   serviceTo: draftFields.serviceTo,
   replacesInvoiceId: draftFields.replacesInvoiceId.describe("Rechnungsaustausch: UUID der bereits stornierten Rechnung; null entfernt den Bezug"),
-  paymentTermDays: draftFields.paymentTermDays.describe("Zahlungsziel in Tagen, Vorgabe aus den Firmendaten"),
+  paymentTermDays: draftFields.paymentTermDays.describe("Zahlungsziel in Tagen, Vorgabe vom Kunden, sonst aus den Firmendaten"),
   paymentMethod: z
     .enum(INVOICE_PAYMENT_METHODS)
     .describe("Zahlungsart; bereits_bezahlt erfordert paidVia und paidOn, lastschrift ein Mandat des Kunden und kein Skonto"),

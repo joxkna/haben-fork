@@ -585,6 +585,18 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
     expect(await sql`select description, arbeitskosten from articles`).toEqual([{ description: "Jahreslizenz", arbeitskosten: false }]);
   });
 
+  it("liest eine Datei der Version 17: Kontakte ohne Zahlungsziel bekommen keins und damit die Firmenvorgabe", async () => {
+    await testinstanz();
+    await sql`update contacts set payment_term_days = 30 where id = ${KUNDE}`;
+    const zip = await exportierenUndNeu();
+    const { sha256: _, ...inhalt } = einstellungen(zip);
+    expect(inhalt.contacts).toContainEqual(expect.objectContaining({ paymentTermDays: 30 }));
+    const kontakte = inhalt.contacts.map(({ paymentTermDays: _z, ...rest }: Record<string, unknown>) => rest);
+    const alt = withChecksum({ ...inhalt, version: 17, contacts: kontakte });
+    await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(alt)) }), HEUTE);
+    expect(await sql`select payment_term_days from contacts where id = ${KUNDE}`).toEqual([{ payment_term_days: null }]);
+  });
+
   it("liest eine Datei der Version 5: Kontakte ohne Adresszusatz bekommen einen leeren (#914)", async () => {
     await testinstanz();
     const zip = await exportierenUndNeu();

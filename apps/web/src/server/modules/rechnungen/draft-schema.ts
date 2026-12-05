@@ -6,6 +6,7 @@ import {
   lineDiscountProblem,
   parseExchangeRate,
   PRICE_MODES,
+  paymentTermDaysSchema,
   skontoProblem,
   TAX_TREATMENT_KEYS,
   TAX_TREATMENTS,
@@ -30,7 +31,7 @@ export const draftSchema = z
     issueDate: isoDate,
     serviceFrom: isoDate.nullable(),
     serviceTo: isoDate.nullable(),
-    paymentTermDays: z.number().int().min(0).max(120),
+    paymentTermDays: paymentTermDaysSchema,
     /** Skontostufen (Frist in Tagen, Satz in Basispunkten); nur bei Rechnungen in Euro */
     skonto: draftSkontoSchema,
     format: z.enum(["zugferd", "xrechnung-cii", "xrechnung-ubl"]),

@@ -11,10 +11,12 @@ import {
   TAX_TREATMENTS,
   type TaxTreatment,
   lineAmount,
+  ZAHLUNGSZIEL_MAX_TAGE,
 } from "@haben/core";
 import { type FormEvent, useState } from "react";
 import { positionenFehler } from "../lib/editor-lines.ts";
 import type { InvoiceFormat } from "../lib/invoice.ts";
+import { zahlungszielNeuerVorlage } from "../lib/zahlungsziel-vorlage.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import type { ContactChoice } from "./ContactCombobox.tsx";
@@ -65,24 +67,39 @@ export function RecurringForm({
   textBlocks = [],
   units = [],
   kleinunternehmer,
+  companyPaymentTermDays = 14,
+  neu = false,
   busy,
   submitLabel,
   onSubmit,
 }: {
   initial: RecurringValues;
   /** Nur Kunden stehen zur Auswahl; der gewählte bleibt sichtbar */
-  contacts: ContactChoice[];
+  contacts: (ContactChoice & { paymentTermDays: number | null })[];
   /** Kopf- und Fußtexte zum Einfügen */
   textBlocks?: TextBlockOption[];
   /** Eigene Einheiten (#748) neben den festen */
   units?: readonly string[];
   kleinunternehmer: boolean;
+  /** Zahlungsziel der Firma, wenn der Kunde keins hat */
+  companyPaymentTermDays?: number;
+  /** Nur eine noch nicht gespeicherte Vorlage übernimmt das Ziel des Kunden */
+  neu?: boolean;
   busy: boolean;
   submitLabel: string;
   onSubmit: (values: RecurringValues) => void;
 }) {
   const [v, setV] = useState<FormState>(() => formState(initial));
-  const set = (patch: Partial<FormState>) => setV((prev) => ({ ...prev, ...patch }));
+  const set = (patch: Partial<FormState>) =>
+    setV((prev) => {
+      const next = { ...prev, ...patch };
+      if (!neu || patch.contactId === undefined || patch.contactId === prev.contactId || patch.paymentTermDays !== undefined) return next;
+      const ziel = zahlungszielNeuerVorlage(
+        contacts.find((c) => c.id === patch.contactId),
+        companyPaymentTermDays,
+      );
+      return ziel == null ? next : { ...next, paymentTermDays: String(ziel) };
+    });
   /** Getippter Name, wenn der Dialog für einen neuen Kunden offen ist; null = geschlossen */
   const [newContactName, setNewContactName] = useState<string | null>(null);
   const [lines, setLines] = useState<LineState[]>(() => initial.lines.map(lineState));
@@ -183,7 +200,10 @@ export function RecurringForm({
       <NewContactDialog
         rolle="kunde"
         name={newContactName}
-        onSaved={(saved) => set({ contactId: saved.id })}
+        onSaved={(saved) => {
+          const ziel = zahlungszielNeuerVorlage({ paymentTermDays: saved.paymentTermDays ?? null }, companyPaymentTermDays);
+          set({ contactId: saved.id, ...(neu && ziel != null ? { paymentTermDays: String(ziel) } : {}) });
+        }}
         onPickExisting={(contactId) => set({ contactId })}
         onClose={() => setNewContactName(null)}
       />
@@ -205,7 +225,7 @@ function recurringErrors(v: FormState, lines: LineState[], taxIssues: string[], 
     contact: v.contactId === "" ? "Wähle den Kunden." : null,
     nextDate: v.nextDate ? null : "Wähle den Tag der nächsten Rechnung.",
     endDate: v.endDate && v.endDate < v.nextDate ? "Wähle einen Tag ab der nächsten Rechnung." : null,
-    term: Number.isInteger(term) && term >= 0 && term <= 120 ? null : "Trag das Zahlungsziel in ganzen Tagen von 0 bis 120 ein.",
+    term: Number.isInteger(term) && term >= 0 && term <= ZAHLUNGSZIEL_MAX_TAGE ? null : "Trag das Zahlungsziel in ganzen Tagen von 0 bis 120 ein.",
     tax: taxIssues[0] ?? null,
     exemption: v.taxTreatment === "steuerfrei" && !taxNote.trim() ? "Trag die Befreiungsvorschrift ein, etwa § 4 Nr. 14 UStG." : null,
   };

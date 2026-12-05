@@ -1,0 +1,2 @@
+ALTER TABLE "contacts" ADD COLUMN "payment_term_days" smallint;--> statement-breakpoint
+ALTER TABLE "contacts" ADD CONSTRAINT "contacts_payment_term_days_bereich" CHECK ("contacts"."payment_term_days" between 0 and 120);

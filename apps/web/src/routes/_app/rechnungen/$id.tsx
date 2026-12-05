@@ -47,6 +47,7 @@ function InvoicePage() {
           bundesland={data.bundesland}
           kleinunternehmer={data.kleinunternehmer}
           companySkonto={data.companySkonto}
+          companyPaymentTermDays={data.companyPaymentTermDays}
           mandates={data.mandates}
           contactPersons={data.contactPersons}
           bankverbindungen={data.bankverbindungen}

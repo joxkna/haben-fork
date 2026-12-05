@@ -1,4 +1,4 @@
-import { fixedRate, type TaxTreatment } from "@haben/core";
+import { fixedRate, zahlungsVorgabe, type SkontoStufe, type TaxTreatment } from "@haben/core";
 import { useMemo } from "react";
 import { POSITIONS_FELDER, positionsSchluessel } from "../lib/editor-lines.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
@@ -46,16 +46,41 @@ export function useInvoiceEditorFigures(state: InvoiceEditorState) {
     document.querySelector<HTMLElement>(`[aria-describedby^="pos-fehler-${key}-"]`)?.focus();
     return false;
   };
-  const choices = editorChoices(state, lineFigures.schluss, payment.lastschrift, number);
+  const choices = editorChoices(state, lineFigures.schluss, payment.lastschrift);
 
   return { contact, contactChoices, ...lineFigures, ...number, ...payment, form, error, pruefe, pruefePosition, ...choices };
 }
 
 export type InvoiceEditorFigures = InvoiceEditorState & ReturnType<typeof useInvoiceEditorFigures>;
 
+/** Zahlungsziel und Skonto beim Wechsel des Kunden, nur für eine Rechnung; sonst null (Angebot bleibt bei 0) */
+export function vorgabeBeimKunden(
+  kind: string,
+  company: { paymentTermDays: number; skonto: readonly SkontoStufe[] },
+  contact: { paymentTermDays?: number | null; skonto?: readonly SkontoStufe[] | null },
+) {
+  if (kind !== "rechnung") return null;
+  return zahlungsVorgabe(company, { paymentTermDays: contact.paymentTermDays ?? null, skonto: contact.skonto ?? null });
+}
+
 /** Auswahl, die weitere Felder mitsetzt: Steuer, Kunde, Art, Angebot und abgezogene Abschläge */
-function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift: boolean, { term, termValid }: { term: number; termValid: boolean }) {
-  const { abschlaege, bankverbindungen, companySkonto, contactId, contactPersons, contacts, deducts, delivery, kind, mandates, quoteId, quotes, touch } = state;
+function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift: boolean) {
+  const {
+    abschlaege,
+    bankverbindungen,
+    companyPaymentTermDays,
+    companySkonto,
+    contactId,
+    contactPersons,
+    contacts,
+    deducts,
+    delivery,
+    kind,
+    mandates,
+    quoteId,
+    quotes,
+    touch,
+  } = state;
   const {
     setBankverbindungId,
     setContactId,
@@ -66,6 +91,7 @@ function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift:
     setLanguage,
     setLines,
     setMandateId,
+    setPaymentTermDays,
     setQuoteId,
     setSkontoRows,
     setTaxTreatment,
@@ -101,9 +127,11 @@ function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift:
     if (chosen?.defaultFormat) setFormat(chosen.defaultFormat);
     else if (chosen?.leitwegId) setFormat("xrechnung-cii");
     if (chosen) setLanguage(chosen.language ?? "de");
-    // Skonto des Kunden, sonst aus den Firmendaten; Fristen über das Zahlungsziel hinaus entfallen (wie defaultSkonto)
-    if (chosen && kind === "rechnung") {
-      setSkontoRows(toSkontoRows((chosen.skonto ?? companySkonto).filter((s) => !termValid || s.days <= term)));
+    // Ziel des Kunden, sonst aus den Firmendaten; das Skonto daran, ein manuell geändertes Ziel wird ersetzt
+    const vorgabe = chosen ? vorgabeBeimKunden(kind, { paymentTermDays: companyPaymentTermDays, skonto: companySkonto }, chosen) : null;
+    if (vorgabe) {
+      setPaymentTermDays(String(vorgabe.paymentTermDays));
+      setSkontoRows(toSkontoRows(vorgabe.skonto));
     }
     // Ein Mandat gehört zu genau einem Kunden: das jüngste gültige des neuen
     if (lastschrift) setMandateId(mandates.find((m) => m.contactId === value)?.id ?? "");

@@ -41,6 +41,7 @@ async function formContext() {
       isCustomer: c.isCustomer,
       isSupplier: c.isSupplier,
       lastUsed: lastUsed.get(c.id) ?? null,
+      paymentTermDays: c.paymentTermDays,
     })),
     defaults: { paymentTermDays: company.paymentTermDays, format: company.defaultFormat, kleinunternehmer: company.kleinunternehmer },
     today: today(),

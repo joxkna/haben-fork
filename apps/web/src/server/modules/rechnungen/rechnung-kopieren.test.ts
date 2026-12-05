@@ -316,4 +316,10 @@ describe.skipIf(!testDatabaseUrl)("Rechnung kopieren (Postgres)", () => {
     );
     await expect(kopieren.copyInvoice(actor, abschlag.id, heute)).rejects.toThrow(/Abschlags- und Schlussrechnungen/);
   });
+
+  it("behält das Zahlungsziel der Vorlage, auch wenn der Kunde inzwischen ein anderes hat", async () => {
+    const original = await invoices.createDraft(actor, draftInput());
+    await sql`update contacts set payment_term_days = 30 where id = ${contactId}`;
+    expect((await kopieren.copyInvoice(actor, original.id, heute)).paymentTermDays).toBe(21);
+  });
 });

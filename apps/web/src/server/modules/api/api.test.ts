@@ -117,6 +117,11 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
         sendByMail: false,
         anchorDay: 31,
       });
+      await sql`update contacts set payment_term_days = 30 where id = ${String(contact.json!.id)}`;
+      const vomKunden = await call(t, "POST", path, vorlage(contact.json!.id));
+      expect((await rechnungen.getRecurring(vomKunden.json!.id as string))?.recurring.paymentTermDays).toBe(30);
+      const gesendet = await call(t, "POST", path, { ...vorlage(contact.json!.id), paymentTermDays: 0 });
+      expect((await rechnungen.getRecurring(gesendet.json!.id as string))?.recurring.paymentTermDays).toBe(0);
       expect(saved?.invoices).toEqual([]);
     });
 
@@ -621,6 +626,24 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
       } finally {
         await sql`update company set skonto = '[]'::jsonb`;
       }
+    });
+
+    it("ohne paymentTermDays das Ziel des Kunden, sonst das der Firma; ein Kundenwechsel per PATCH ändert es nicht", async () => {
+      const t = await token(["rechnungen:entwuerfe", "kontakte:schreiben"]);
+      const contact = (await call(t, "POST", "/kontakte", kunde)).json as { id: string };
+      expect((await call(t, "POST", "/kontakte", { ...kunde, name: "Mit Ziel", paymentTermDays: 30 })).status).toBe(400);
+      await sql`update contacts set payment_term_days = 30, skonto = ${JSON.stringify([{ days: 10, percent: 200 }])}::jsonb where id = ${contact.id}`;
+      await sql`update company set payment_term_days = 14, bundesland = 'BY'`;
+      const created = await call(t, "POST", "/rechnungen", draft({ contactId: contact.id, issueDate: "2026-01-02" }));
+      expect(created.status).toBe(201);
+      expect(created.json).toMatchObject({ paymentTermDays: 30, dueDate: "2026-02-02", skonto: [{ days: 10, percent: 200 }] });
+      const explicit = await call(t, "POST", "/rechnungen", draft({ contactId: contact.id, paymentTermDays: 7 }));
+      expect(explicit.json).toMatchObject({ paymentTermDays: 7 });
+      const anderer = (await call(t, "POST", "/kontakte", { ...kunde, name: "Anderer Kunde" })).json as { id: string };
+      await sql`update contacts set payment_term_days = 60 where id = ${anderer.id}`;
+      const patched = await call(t, "PATCH", `/rechnungen/${created.json!.id}`, { contactId: anderer.id });
+      expect(patched.status).toBe(200);
+      expect(patched.json).toMatchObject({ contactId: anderer.id, paymentTermDays: 30 });
     });
 
     it("dieselbe externe Referenz liefert den vorhandenen Entwurf mit 200 statt eines Duplikats, auch gleichzeitig", async () => {

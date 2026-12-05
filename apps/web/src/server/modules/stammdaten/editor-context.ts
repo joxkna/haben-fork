@@ -85,6 +85,8 @@ export async function editorContext(kind: "rechnung" | "angebot") {
     tageskurs: company.tageskurs,
     /** Skonto-Vorgabe für Kunden ohne eigenes */
     companySkonto: company.skonto,
+    /** Zahlungsziel der Firma, wenn der Kunde keins hat */
+    companyPaymentTermDays: company.paymentTermDays,
     /** Vorlagen für den Zahlungsplan im Angebot */
     planTemplates: company.paymentPlanTemplates,
     numberFormat: kind === "rechnung" ? company.invoiceNumberFormat : company.quoteNumberFormat,

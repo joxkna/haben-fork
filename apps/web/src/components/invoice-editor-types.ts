@@ -36,6 +36,8 @@ export interface ContactOption {
   language: "de" | "en";
   /** Eigenes Skonto des Kunden; null = Vorgabe aus den Firmendaten */
   skonto: SkontoStufe[] | null;
+  /** Eigenes Zahlungsziel in Tagen; null = Vorgabe aus den Firmendaten */
+  paymentTermDays: number | null;
   /** Nur Kunden stehen zur Auswahl; ein schon gewählter Kontakt bleibt sichtbar */
   isCustomer: boolean;
   /** Für den Hinweis auf eine Dublette beim Anlegen im Dialog */
@@ -128,6 +130,8 @@ export type InvoiceEditorProps = {
   rateInfo?: string | null;
   /** Skonto aus den Firmendaten, wenn der gewählte Kunde kein eigenes hat */
   companySkonto?: SkontoStufe[];
+  /** Zahlungsziel aus den Firmendaten, wenn der Kunde keins hat; Vorgabe 14 wie die Spalte der Firma */
+  companyPaymentTermDays?: number;
   /** Abschnitt für zusätzliche Anhänge (#272); nur bei einem gespeicherten Rechnungsentwurf */
   attachments?: ReactNode;
   /** Vorlagen für den Zahlungsplan im Angebot, aus den Einstellungen */

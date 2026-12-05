@@ -33,4 +33,5 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // (contactSchema in stammdaten/contacts.ts, die Spalte hat die Vorgabe []).
 // 17: benannte E-Mail-Vorlagen (#2501). Eine ältere Datei hat keine; die Instanz behält ihre (mailCommonSchema in
 // mail/settings.ts, das Feld ist optional).
-export const SETTINGS_EXPORT_VERSION = 17;
+// 18: Zahlungsziel am Kontakt. Eine ältere Datei hat keins; ihre Kontakte bekommen die Firmenvorgabe (contactSchema).
+export const SETTINGS_EXPORT_VERSION = 18;

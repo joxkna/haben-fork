@@ -30,6 +30,7 @@ const EMPTY: ContactInput = {
   leitwegId: "",
   unsereLieferantennummer: "",
   defaultFormat: null,
+  paymentTermDays: null,
   language: "de",
   isCustomer: true,
   isSupplier: false,
@@ -75,7 +76,7 @@ export function ContactForm({
   saved?: boolean;
   onUpdated?: () => void;
   /** Weitere Zahlungskonten (#1887) zur Auswahl des bevorzugten am Kontakt */
-  bankverbindungen?: { liste: readonly BankverbindungOption[]; standardIban: string };
+  bankverbindungen?: { liste: readonly BankverbindungOption[]; standardIban: string; paymentTermDays?: number };
   /** Text des Knopfs beim Anlegen; der Dialog nimmt seinen Titel auf („Kunden anlegen“) */
   anlegenText?: string;
 }) {
@@ -116,6 +117,7 @@ export function ContactForm({
           onSkontoRows={setSkontoRows}
           offen={weitereOffen}
           onOffen={setWeitereOffen}
+          companyPaymentTermDays={bankverbindungen?.paymentTermDays ?? 14}
           {...(bankverbindungen ? { bankverbindungen } : {})}
         />
       </fieldset>
@@ -249,16 +251,19 @@ function kontaktEingaben(form: FormData, ownSkonto: boolean, skontoRows: SkontoR
   const debitor = parsePersonenkonto("debitor", text("debitorNr"));
   const kreditor = parsePersonenkonto("kreditor", text("kreditorNr"));
   const rate = text("hourlyRateCents") === "" ? null : parseEuro(text("hourlyRateCents"));
+  const ziel = zahlungsziel(text("paymentTermDays"));
   if (!isCustomer && !isSupplier) return new Error("Ein Kontakt ist Kunde oder Lieferant oder beides.");
   if (!debitor.ok) return feldFehler("debitorNr", debitor.error);
   if (!kreditor.ok) return feldFehler("kreditorNr", kreditor.error);
   if (text("hourlyRateCents") !== "" && (rate === null || rate < 0)) return feldFehler("hourlyRateCents", amountError("den Stundensatz", 9_500));
   if (ownSkonto && !skonto.valid) return feldFehler("skonto", "Skonto: je Stufe einen Satz (z. B. 2) und eine Frist in Tagen angeben.");
+  if (ziel instanceof Error) return ziel;
   return {
     ...textFields(text),
     defaultFormat: format ? (format as ContactInput["defaultFormat"]) : null,
     language: text("language") === "en" ? "en" : "de",
     skonto: ownSkonto ? skonto.stufen : null,
+    paymentTermDays: ziel,
     isCustomer,
     isSupplier,
     debitorNr: debitor.value,
@@ -267,6 +272,15 @@ function kontaktEingaben(form: FormData, ownSkonto: boolean, skontoRows: SkontoR
     // Ohne weitere Zahlungskonten steht das Feld nicht da; dann bleibt die Vorgabe, wie sie ist
     ...(form.has("bankverbindungId") ? { bankverbindungId: text("bankverbindungId") || null } : {}),
   } satisfies ContactInput;
+}
+
+/** Leer = Firmenvorgabe. Nur ganze Tage von 0 bis 120, wie das Schema. */
+function zahlungsziel(text: string): number | null | Error {
+  if (text === "") return null;
+  if (!/^\d+$/.test(text)) return feldFehler("paymentTermDays", "Trag das Zahlungsziel in ganzen Tagen von 0 bis 120 ein.");
+  const tage = Number(text);
+  if (tage > 120) return feldFehler("paymentTermDays", "Trag das Zahlungsziel in ganzen Tagen von 0 bis 120 ein.");
+  return tage;
 }
 
 /** Die Textfelder des Formulars, wie sie gespeichert werden: USt-IdNr. und IBAN ohne Leerzeichen, Land als Code aus der Auswahl */

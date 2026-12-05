@@ -151,7 +151,7 @@ Seltenes steht eingeklappt, mit dem Gesetzten in der Überschrift: **[Abweichend
 | Geschäftsführer | Nur GmbH und UG: alle Geschäftsführer, einer je Zeile, mit Familiennamen und mindestens einem ausgeschriebenen Vornamen, etwa „Erika Mustermann“ (§ 35a Abs. 1 GmbHG). Stehen im Fuß von Rechnung, Angebot, Mahnung und Lieferschein und unter E-Mails an Kunden |
 | Vorsitz des Aufsichtsrats | Nur, wenn die Gesellschaft einen Aufsichtsrat mit Vorsitz gebildet hat; sonst leer lassen |
 | Kontenrahmen | SKR03 oder SKR04, siehe unten |
-| Standard-Zahlungsziel in Tagen | Vorgabe für neue Rechnungen (0 bis 120 Tage) |
+| Standard-Zahlungsziel in Tagen | Vorgabe für neue Rechnungen, wenn der Kunde kein eigenes hat (0 bis 120 Tage) |
 | Skonto | Vorgabe für neue Rechnungen, bis zu drei Stufen aus Satz und Frist in Tagen, z. B. 2 % in 10 Tagen; am Kunden und in der Rechnung änderbar (siehe [Skonto](rechnungen-zahlung.md#skonto)) |
 | Standardformat für Rechnungen | ZUGFeRD (PDF mit eingebettetem XML), XRechnung (CII) oder XRechnung (UBL). Vorgabe für neue Rechnungen |
 | Zahlungssatz auf Rechnungen, Schlusssatz auf Angeboten | Eigener Satz unter der Summe, etwa in der Du-Form; vorbelegt mit „Bitte überweisen Sie den Betrag bis zum {faellig} unter Angabe der Rechnungsnummer.“ bzw. „Dieses Angebot gilt bis zum {gueltig}. Wir freuen uns auf Ihren Auftrag.“ Es gelten die [Platzhalter](rechnungen.md#platzhalter-in-einleitung-und-hinweis) von Einleitung und Hinweis (`{faellig}` nur auf Rechnungen, `{gueltig}` nur auf Angeboten), höchstens 300 Zeichen; Zeilenumbrüche werden zu Leerzeichen, ein leeres Feld setzt auf die Vorgabe zurück. Nur auf Belegen in Deutsch, siehe [Fälligkeit](rechnungen-zahlung.md#fälligkeit) |

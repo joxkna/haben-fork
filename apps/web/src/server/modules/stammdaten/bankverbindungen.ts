@@ -118,6 +118,14 @@ export async function bankverbindungNachIban(q: Db | Tx, iban: string | null | u
 
 /** Für die Auswahl am Kontakt: die weiteren Bankverbindungen und die IBAN des Standards aus den Firmendaten */
 export async function bankverbindungAuswahl(q: Db | Tx = db) {
-  const [liste, [company]] = await Promise.all([listBankverbindungen(q), q.select({ iban: schema.company.iban }).from(schema.company)]);
-  return { liste: liste.map(({ id, bezeichnung, iban }) => ({ id, bezeichnung, iban })), standardIban: company?.iban ?? "" };
+  const [liste, [company]] = await Promise.all([
+    listBankverbindungen(q),
+    q.select({ iban: schema.company.iban, paymentTermDays: schema.company.paymentTermDays }).from(schema.company),
+  ]);
+  return {
+    liste: liste.map(({ id, bezeichnung, iban }) => ({ id, bezeichnung, iban })),
+    standardIban: company?.iban ?? "",
+    /** Für den Platzhalter „wie in den Einstellungen“; 14 ist die Vorgabe der Spalte */
+    paymentTermDays: company?.paymentTermDays ?? 14,
+  };
 }

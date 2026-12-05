@@ -128,7 +128,7 @@ Bei eingeschaltetem **Rechnungen schreiben** unter [Einstellungen › Bereiche](
 - Kunde, Einleitung, Positionen mit ihrem Text, Leistungszeitraum und Umsatzsteuer aus dem Angebot,
 - Bestell- und Lieferscheinnummer aus dem Angebot, als eigene Auftragsnummer (in der E-Rechnung BT-14) die des Angebots, sonst die Angebotsnummer,
 - Datum heute,
-- Zahlungsziel aus den Firmendaten, Skonto wie bei einer neuen Rechnung (vom Kunden, sonst aus den Firmendaten),
+- Zahlungsziel des Kunden, sonst aus den Firmendaten, Skonto ebenso,
 - E-Rechnungsformat des Kunden bzw. das Standardformat,
 - den Hinweis „Gemäß unserem Angebot AN-2026-001 vom …“.
 

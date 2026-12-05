@@ -10,7 +10,7 @@ import {
   recurringPatchSchema,
   type RecurringInvoice,
 } from "../rechnungen/index.ts";
-import { loadCompany } from "../stammdaten/index.ts";
+import { getContact, loadCompany } from "../stammdaten/index.ts";
 import { fail, noContent, notFound, ok, validate, type ApiRequest, type ApiResult } from "./http.ts";
 import type { ApiRoute } from "./routes.ts";
 import { invoiceSchema, isoDate, page, pageQuery, requestSchemas, responseSchemas, timestamp } from "./schemas.ts";
@@ -20,7 +20,7 @@ const recurringCreateSchema = recurringInputSchema
   .omit({ active: true, mode: true, sendByMail: true, groupedNumbering: true })
   .extend({
     format: recurringInputSchema.shape.format.optional(),
-    paymentTermDays: recurringInputSchema.shape.paymentTermDays.optional(),
+    paymentTermDays: recurringInputSchema.shape.paymentTermDays.optional().describe("Zahlungsziel in Tagen, Vorgabe vom Kunden, sonst aus den Firmendaten"),
     note: recurringInputSchema.shape.note.default(""),
     taxTreatment: recurringInputSchema.shape.taxTreatment.optional(),
     exemptionReason: recurringInputSchema.shape.exemptionReason.default(""),
@@ -151,11 +151,12 @@ async function createRecurringInvoiceHandler(request: ApiRequest): Promise<ApiRe
 
   const { data } = parsed;
   const company = await loadCompany();
+  const contact = (await getContact(data.contactId))?.contact;
   const { id } = await createRecurring(request.actor, {
     ...data,
     format: data.format ?? company.defaultFormat,
     taxTreatment: data.taxTreatment ?? (company.kleinunternehmer ? "kleinunternehmer" : "regulaer"),
-    paymentTermDays: data.paymentTermDays ?? company.paymentTermDays,
+    paymentTermDays: data.paymentTermDays ?? contact?.paymentTermDays ?? company.paymentTermDays,
     active: false,
     mode: "entwurf",
     sendByMail: false,

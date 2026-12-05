@@ -1,10 +1,11 @@
-import { type BillingPreview, billingPreview, type OffeneLeistung, SERVICE_UNIT } from "@haben/core";
+import { type BillingPreview, billingPreview, type OffeneLeistung, SERVICE_UNIT, zahlungsVorgabe } from "@haben/core";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { einzigerAnsprechpartner, lieferVorgabe } from "../../../lib/invoice.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
-import { assertCustomer, defaultSkonto, type DraftInput, insertDraft, newDraftDefaults } from "../rechnungen/index.ts";
+import { assertCustomer, type DraftInput, insertDraft, newDraftDefaults } from "../rechnungen/index.ts";
+import { loadCompany } from "../stammdaten/index.ts";
 import { onActiveInvoice, ServiceEntryError } from "./service-entries.ts";
 
 /*
@@ -77,6 +78,7 @@ async function customerDefaults(tx: Tx, contactId: string) {
       leitwegId: schema.contacts.leitwegId,
       language: schema.contacts.language,
       skonto: schema.contacts.skonto,
+      paymentTermDays: schema.contacts.paymentTermDays,
       lieferanschriften: schema.contacts.lieferanschriften,
     })
     .from(schema.contacts)
@@ -139,12 +141,15 @@ export async function billServiceEntries(actor: string, input: BillingInput, tod
     const defaults = await newDraftDefaults(today);
     const { contact, contactPersonId } = await customerDefaults(tx, data.contactId);
     const language = contact?.language ?? defaults.language;
+    const company = await loadCompany(tx);
+    const vorgabe = zahlungsVorgabe(company, contact ?? null);
     const draft: DraftInput = {
       ...defaults,
       contactId: data.contactId,
       format: contact?.defaultFormat ?? (contact?.leitwegId ? "xrechnung-cii" : defaults.format),
       language,
-      skonto: defaultSkonto({ skonto: defaults.skonto }, contact, defaults.paymentTermDays),
+      paymentTermDays: vorgabe.paymentTermDays,
+      skonto: vorgabe.skonto,
       contactPersonId,
       deliveryAddress: lieferVorgabe(contact?.lieferanschriften),
       issueDate: today,
